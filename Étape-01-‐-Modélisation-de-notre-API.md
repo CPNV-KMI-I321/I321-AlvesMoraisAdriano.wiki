@@ -28,7 +28,6 @@ Les routes suivantes permettent de gérer la ressource `pizzas`.
 | POST | `/api/pizzas` | Ajouter une pizza |
 | PUT | `/api/pizzas/:id` | Modifier une pizza |
 | DELETE | `/api/pizzas/:id` | Supprimer une pizza |
-| PATCH | `/api/pizzas/:id/featured` | Définir la pizza du moment |
 
 Les opérations de modification seront réservées au pizzaïolo après la mise en place de l'authentification.
 
@@ -42,8 +41,6 @@ Les opérations de modification seront réservées au pizzaïolo après la mise 
 | name | VARCHAR(100) | Nom de la pizza |
 | description | TEXT | Description |
 | price | DECIMAL(8,2) | Prix |
-| image_url | VARCHAR(255), NULL | Image éventuelle |
-| is_featured | BOOLEAN | Pizza du moment |
 
 ### Table `ingredients`
 
@@ -81,18 +78,12 @@ Exemple de réponse pour `GET /api/pizzas/1` :
     "Tomate",
     "Mozzarella",
     "Basilic"
-  ],
-  "is_featured": false,
-  "image_url": null
+  ]
 }
 ```
-
-Pour la pizza du moment, `is_featured` vaut `true` et `image_url` contient l'adresse de son image.
 
 ## 7. Conclusion
 
 La modélisation repose sur trois tables : `pizzas`, `ingredients` et `pizza_ingredients`.
 
 Les routes REST permettent de gérer la carte des pizzas indépendamment d'un système de commande.
-
-La prochaine étape sera l'implémentation de ces routes avec Node.js et Express.
