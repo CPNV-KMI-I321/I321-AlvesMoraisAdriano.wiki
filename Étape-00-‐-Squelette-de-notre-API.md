@@ -1,5 +1,3 @@
-# Étape 00 - Squelette de notre API
-
 ## 1. Structure du projet
 
 L'API est développée avec **Node.js et Express**, en utilisant les modules ES (`import` / `export`).
