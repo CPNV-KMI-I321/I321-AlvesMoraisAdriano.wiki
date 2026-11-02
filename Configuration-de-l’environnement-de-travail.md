@@ -1,5 +1,3 @@
-# Configuration de l'environnement de travail
-
 Cette page présente les logiciels nécessaires au développement dans le cadre du module I321. Elle explique leur installation et fournit les commandes permettant de vérifier leur bon fonctionnement.
 
 ## 1. Git SCM
