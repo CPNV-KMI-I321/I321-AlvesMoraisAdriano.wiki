@@ -60,14 +60,12 @@ Les routes définissent les URL et les contrôleurs contiennent la logique de tr
 Créer les fichiers `.env` et `.env.example` :
 
 ```env
-PORT=3000
-NODE_ENV=development
-CORS_ORIGIN=*
+PORT=
+NODE_ENV=
+CORS_ORIGIN=
 ```
 
-Le fichier `.env` contient les valeurs locales et ne doit pas être publié sur GitHub. Le fichier `.env.example` sert de modèle.
-
-La valeur `*` pour CORS convient à ce laboratoire, mais devra être limitée aux origines autorisées en production.
+Le fichier `.env` contient les variables locales et sensible et ne doit pas être publié sur GitHub. Le fichier `.env.example` sert de modèle.
 
 ## 3. Développement de l'API
 
