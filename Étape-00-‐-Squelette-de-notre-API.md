@@ -157,15 +157,13 @@ Créer un fichier `.gitignore` :
 node_modules/
 .env
 .idea/
-coverage/
-*.log
 ```
 
 ### Étape 8 — Configurer les branches
 
 Après avoir créé le dépôt distant sur GitHub et configuré son adresse :
 
-Faire un commit et push uniquement des fichiers créer par nos soins.
+Faire un commit et push uniquement des fichiers nécessaires.
 
 Créer ensuite la branche de développement (develop) à partir de la branche main.
 
@@ -241,24 +239,3 @@ Le corps de la réponse contient :
 ```
 
 Les trois tests doivent réussir pour valider le fonctionnement de l'API.
-
-## 6. Validation du laboratoire
-
-- [ ] Projet Node.js et Express initialisé.
-- [ ] Modules ES configurés.
-- [ ] Structure des dossiers organisée.
-- [ ] Variables d'environnement externalisées.
-- [ ] Fichier `.gitignore` configuré.
-- [ ] Branches `main` et `develop` créées.
-- [ ] Route `/` fonctionnelle.
-- [ ] Route `/api/users` fonctionnelle.
-- [ ] Erreur HTTP 404 correctement retournée.
-- [ ] Code publié sur GitHub.
-
-## 7. Sources
-
-- [[Express Generator](https://expressjs.com/en/starter/generator.html)](https://expressjs.com/en/starter/generator.html)
-- [[Documentation WebStorm](https://www.jetbrains.com/help/webstorm/developing-node-js-applications.html)](https://www.jetbrains.com/help/webstorm/developing-node-js-applications.html)
-- [[Bonnes pratiques REST](https://restfulapi.net/resource-naming/)](https://restfulapi.net/resource-naming/)
-- [[Variables d'environnement Node.js](https://nodejs.org/api/environment_variables.html)](https://nodejs.org/api/environment_variables.html)
-- [[Code HTTP 404](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/404)](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/404)
