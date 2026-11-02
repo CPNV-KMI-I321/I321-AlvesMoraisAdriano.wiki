@@ -165,23 +165,9 @@ coverage/
 
 Après avoir créé le dépôt distant sur GitHub et configuré son adresse :
 
-```bash
-git init
-git add .
-git commit -m "Initialisation du squelette de l'API"
-git branch -M main
-git remote add origin URL_DU_DEPOT
-git push -u origin main
-```
+Faire un commit et push uniquement des fichiers créer par nos soins.
 
-Remplacer `URL_DU_DEPOT` par l'URL Git de son dépôt GitHub.
-
-Créer ensuite la branche de développement :
-
-```bash
-git switch -c develop
-git push -u origin develop
-```
+Créer ensuite la branche de développement (develop) à partir de la branche main.
 
 La branche `main` contient la version stable et `develop` sert aux développements suivants.
 
