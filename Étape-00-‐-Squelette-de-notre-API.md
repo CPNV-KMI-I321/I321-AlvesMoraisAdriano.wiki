@@ -16,7 +16,7 @@ Ouvrir un terminal dans le dossier du projet et exécuter :
 ```bash
 npm init -y
 npm install express cors dotenv
-npm install -D nodemon
+npm install --save-dev nodemon
 ```
 
 Configurer `package.json` avec les propriétés suivantes :
