@@ -1,13 +1,16 @@
 ## 1. Objectif
 
-Déployer les deux API **Node.js 24, Express et SQLite** du Foodtruck dans des conteneurs Docker indépendants.
+Faire évoluer le projet **Node.js 24, Express et SQLite** pour déployer les deux API indépendantes dans des conteneurs Docker avec **Docker Compose**.
 
-- Créer une image Docker pour chaque microservice.
-- Faire communiquer les conteneurs sur le réseau Docker Compose.
-- Conserver les bases SQLite grâce à des volumes nommés.
-- Mettre en place les contrôles de santé et le redémarrage automatique.
+- Construire une image Docker pour l'API Pizzas et une pour l'API Ingrédients.
+- Permettre la communication HTTP entre les deux conteneurs avec le DNS interne de Compose.
+- Conserver les données SQLite grâce à des volumes nommés.
+- Vérifier l'état des API avec `/health` et définir une politique de redémarrage.
+- Tester la communication et la persistance après recréation des conteneurs.
 
 ## 2. Installation du projet
+
+Installer **Node.js 24 LTS**, Git et Docker Desktop, puis vérifier que Docker est démarré.
 
 Cloner le nouveau starter :
 
@@ -17,198 +20,289 @@ cd I321-StarterCode-5
 npm run setup
 ```
 
-Pour lancer les API hors Docker, utiliser deux terminaux :
+Pour lancer les API en local, utiliser deux terminaux :
+
+**Terminal 1 — API Ingrédients**
 
 ```bash
 npm run start:ingredients
 ```
 
+**Terminal 2 — API Pizzas**
+
 ```bash
 npm run start:pizzas
 ```
 
-- API Ingrédients : `http://localhost:3002` — Swagger : `http://localhost:3002/docs`.
-- API Pizzas : `http://localhost:3001` — Swagger : `http://localhost:3001/docs`.
-- Docker Desktop doit être démarré pour les tests Docker.
-- Les bases SQLite et les configurations `.env` des anciennes étapes ne doivent pas être réutilisées.
+- Swagger Pizzas : `http://localhost:3001/docs`
+- Swagger Ingrédients : `http://localhost:3002/docs`
+- Les bases SQLite sont créées automatiquement par les applications.
+- Pour personnaliser une API exécutée en local, copier son `.env.example` vers `.env` dans son propre dossier.
+
+**Important :** ne pas réutiliser les bases SQLite ou les fichiers `.env` des étapes précédentes. Dans les conteneurs, la configuration est définie par `compose.yaml`.
 
 ## 3. Structure du projet
 
 ```text
 I321-StarterCode-5/
+├── compose.yaml
+├── .env.example
 ├── ingredients-api/
 │   ├── Dockerfile
 │   ├── .dockerignore
 │   ├── package.json
 │   ├── package-lock.json
 │   └── src/
+│       ├── app.js
+│       ├── server.js
+│       ├── config/
+│       ├── controllers/
+│       ├── entities/
+│       ├── routes/
+│       └── services/
 ├── pizzas-api/
 │   ├── Dockerfile
 │   ├── .dockerignore
 │   ├── package.json
 │   ├── package-lock.json
 │   └── src/
-├── compose.yaml
+│       ├── app.js
+│       ├── server.js
+│       ├── clients/
+│       │   └── ingredientsClient.js
+│       ├── config/
+│       ├── controllers/
+│       ├── entities/
+│       ├── routes/
+│       └── services/
 ├── docs/
 │   └── a-completer.puml
 ├── scripts/
 │   └── test-docker.mjs
-└── package.json
+└── tests/
 ```
 
-- **Dockerfile** : construit l'image de chaque API.
-- **Compose** : configure les deux services, leurs ports, le réseau, les volumes et les contrôles de santé.
-- **Volumes** : conservent les fichiers SQLite indépendamment des conteneurs.
+- **Dockerfile** : décrit la construction de l'image de chaque API.
+- **Compose** : configure les conteneurs, le réseau, les ports, les variables d'environnement et les volumes.
+- **Healthcheck** : vérifie si le serveur HTTP répond via `/health`.
+- **Volumes nommés** : conservent les fichiers SQLite même après suppression et recréation des conteneurs.
 
 ## 4. Étapes de réalisation
 
 ### Étape 1 — Compléter les Dockerfile
 
-Dans `ingredients-api/Dockerfile` et `pizzas-api/Dockerfile` :
-
-1. Partir de `node:24-bookworm-slim`.
-2. Copier `package.json` et `package-lock.json`.
-3. Installer les dépendances avec `npm ci --omit=dev`.
-4. Copier le dossier `src`.
-5. Créer `/app/data` et donner les droits à l'utilisateur `node`.
-6. Exposer le bon port, puis démarrer `src/server.js` sans privilèges administrateur.
-
-Exemple pour l'API Ingrédients :
+Dans `ingredients-api/Dockerfile` :
 
 ```dockerfile
 FROM node:24-bookworm-slim
 WORKDIR /app
+
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY src ./src
+
 RUN mkdir -p /app/data && chown -R node:node /app/data
+
+ENV NODE_ENV=production
 ENV PORT=3002
 ENV DB_PATH=./data/ingredients.sqlite
+
 EXPOSE 3002
 USER node
 CMD ["node", "src/server.js"]
 ```
 
-Pour Pizzas, utiliser le port `3001` et `DB_PATH=./data/pizzas.sqlite`.
+Dans `pizzas-api/Dockerfile` :
 
-### Étape 2 — Configurer les services Docker Compose
+```dockerfile
+FROM node:24-bookworm-slim
+WORKDIR /app
 
-Dans `compose.yaml`, déclarer les services `ingredients-api` et `pizzas-api` avec leurs images construites localement et leurs ports.
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+COPY src ./src
 
-| Service | Port sur l'hôte | Port dans Docker | Base SQLite |
-|---|---|---|---|
-| ingredients-api | 3002 | 3002 | `/app/data/ingredients.sqlite` |
-| pizzas-api | 3001 | 3001 | `/app/data/pizzas.sqlite` |
+RUN mkdir -p /app/data && chown -R node:node /app/data
 
-Dans la configuration du service Pizzas, utiliser :
+ENV NODE_ENV=production
+ENV PORT=3001
+ENV DB_PATH=./data/pizzas.sqlite
 
-```yaml
-environment:
-  PORT: "3001"
-  DB_PATH: ./data/pizzas.sqlite
-  INGREDIENTS_API_URL: http://ingredients-api:3002
-  HTTP_TIMEOUT_MS: "${HTTP_TIMEOUT_MS:-2000}"
+EXPOSE 3001
+USER node
+CMD ["node", "src/server.js"]
 ```
 
-**Important :** entre conteneurs, `localhost` désigne le conteneur lui-même. Il faut donc utiliser le nom DNS Compose `ingredients-api`.
+Les deux images installent les dépendances avec `npm ci`, copient le code source, préparent un dossier accessible à l'utilisateur `node` et démarrent le serveur Express.
 
-### Étape 3 — Ajouter les volumes persistants
+### Étape 2 — Configurer Docker Compose
 
-Monter un volume sur `/app/data` pour chacune des bases :
-
-```yaml
-volumes:
-  - ingredients-data:/app/data
-```
-
-Pour le service Pizzas, utiliser `pizzas-data:/app/data`.
-
-Déclarer les deux volumes à la fin de `compose.yaml` :
+Dans `compose.yaml`, déclarer les deux services et leurs paramètres :
 
 ```yaml
+services:
+  ingredients-api:
+    build: ./ingredients-api
+    ports:
+      - "${INGREDIENTS_PORT:-3002}:3002"
+    environment:
+      PORT: "3002"
+      DB_PATH: ./data/ingredients.sqlite
+    volumes:
+      - ingredients-data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  pizzas-api:
+    build: ./pizzas-api
+    ports:
+      - "${PIZZAS_PORT:-3001}:3001"
+    environment:
+      PORT: "3001"
+      DB_PATH: ./data/pizzas.sqlite
+      INGREDIENTS_API_URL: http://ingredients-api:3002
+      HTTP_TIMEOUT_MS: "${HTTP_TIMEOUT_MS:-2000}"
+    volumes:
+      - pizzas-data:/app/data
+    depends_on:
+      ingredients-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
 volumes:
   ingredients-data:
   pizzas-data:
 ```
 
-La commande `docker compose down` supprime les conteneurs, mais conserve les volumes nommés. Ne pas utiliser `--volumes` pour vérifier la persistance.
+### Étape 3 — Utiliser le DNS interne de Compose
 
-### Étape 4 — Configurer la santé et le démarrage
+L'API Pizzas communique avec l'API Ingrédients à l'adresse :
 
-Chaque API expose déjà la route `/health`.
-
-Définir un contrôle de santé qui vérifie un code HTTP réussi :
-
-```yaml
-healthcheck:
-  test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"]
-  interval: 5s
-  timeout: 3s
-  retries: 10
-  start_period: 10s
-restart: unless-stopped
+```text
+http://ingredients-api:3002
 ```
 
-Pour Pizzas, utiliser `3001`.
+`ingredients-api` est le **nom DNS du service** sur le réseau Docker Compose. Dans un conteneur, `localhost` désigne ce conteneur lui-même, pas l'autre API.
 
-Lancer Pizzas uniquement lorsque l'API Ingrédients est saine :
+La communication est donc :
 
-```yaml
-depends_on:
-  ingredients-api:
-    condition: service_healthy
+```text
+Client → localhost:3001 → Conteneur Pizzas
+                                  |
+                                  | GET http://ingredients-api:3002/api/ingredients/:id
+                                  v
+                           Conteneur Ingrédients
 ```
 
-### Étape 5 — Démarrer les conteneurs
+### Étape 4 — Rendre les bases SQLite persistantes
+
+Chaque API conserve son fichier SQLite dans `/app/data`, relié à un volume nommé :
+
+| Service | Fichier SQLite | Volume Docker |
+|---|---|---|
+| Pizzas | `/app/data/pizzas.sqlite` | `pizzas-data` |
+| Ingrédients | `/app/data/ingredients.sqlite` | `ingredients-data` |
+
+La commande `docker compose down` supprime les conteneurs mais **ne supprime pas les volumes nommés**. Il ne faut pas utiliser `--volumes` pendant le test manuel de persistance.
+
+### Étape 5 — Configurer la santé et l'ordre de démarrage
+
+Les deux applications fournissent déjà la route `GET /health` :
+
+```json
+{"status":"ok"}
+```
+
+Le `healthcheck` exécute une requête HTTP locale dans chaque conteneur. Un **code de sortie 0** indique la réussite du contrôle, tandis qu'un **code de sortie 1** indique un échec.
+
+- `interval: 5s` : contrôler l'API toutes les 5 secondes.
+- `timeout: 3s` : considérer le contrôle comme échoué après 3 secondes.
+- `retries: 10` : attendre plusieurs échecs avant de marquer le conteneur `unhealthy`.
+- `depends_on: condition: service_healthy` : attendre que l'API Ingrédients soit saine avant de démarrer Pizzas.
+- `restart: unless-stopped` : redémarrer un conteneur après une interruption inattendue, sauf s'il a été arrêté volontairement.
+
+L'ordre de démarrage ne garantit pas une disponibilité permanente de l'autre service : les erreurs réseau restent gérées par `ingredientsClient.js` de l'étape 4.
+
+### Étape 6 — Démarrer les conteneurs
 
 Depuis la racine du projet :
 
 ```bash
+docker compose config
 docker compose up --build -d
-```
-
-Contrôler leur état et leurs journaux :
-
-```bash
 docker compose ps
-docker compose logs -f
 ```
 
-Consulter les deux documentations Swagger :
+Les deux services doivent démarrer et devenir `healthy`.
 
-- `http://localhost:3002/docs` pour les ingrédients.
-- `http://localhost:3001/docs` pour les pizzas.
+## 5. Diagramme UML de déploiement
 
-## 5. Diagramme de déploiement
-
-Créer le diagramme dans `docs/a-completer.puml`. Il représente l'hôte, le réseau Compose, les ports publiés, les deux conteneurs, la communication HTTP par DNS et les volumes de données.
+Créer le diagramme dans `docs/a-completer.puml` :
 
 ```plantuml
 @startuml
-title Déploiement des microservices Foodtruck
+title Etape 05 - Deploiement Docker Compose
 left to right direction
-actor Client
-node "Hôte Docker" {
-  frame "Réseau Docker Compose" {
-    node "ingredients-api\nPort 3002" as I
-    node "pizzas-api\nPort 3001" as P
-  }
-  database "Volume ingredients-data" as VI
-  database "Volume pizzas-data" as VP
+
+actor "Client / Swagger" as Client
+
+node "Hote Docker" {
+    frame "Reseau Docker Compose" {
+        node "Conteneur Pizzas\nNode.js 24 / Express\nPort 3001" as Pizzas
+        node "Conteneur Ingredients\nNode.js 24 / Express\nPort 3002" as Ingredients
+    }
+
+    folder "Volume pizzas-data\n/app/data" as VP
+    folder "Volume ingredients-data\n/app/data" as VI
 }
-Client --> I : localhost:3002
-Client --> P : localhost:3001
-P --> I : HTTP GET\nhttp://ingredients-api:3002
-I --> VI : /app/data
-P --> VP : /app/data
+
+Client --> Pizzas : HTTP localhost:3001
+Client --> Ingredients : HTTP localhost:3002
+Pizzas --> Ingredients : GET /api/ingredients/:id\nhttp://ingredients-api:3002
+Pizzas --> VP : pizzas.sqlite
+Ingredients --> VI : ingredients.sqlite
+
+note bottom of Ingredients
+  GET /health
+  restart: unless-stopped
+end note
+
+note bottom of Pizzas
+  depends_on: ingredients-api healthy
+  GET /health
+  restart: unless-stopped
+end note
 @enduml
 ```
 
+Le diagramme fait apparaître l'hôte Docker, le réseau commun, les ports publiés, les conteneurs, l'appel HTTP entre services et les volumes SQLite.
+
 ## 6. Tests fonctionnels
 
-### Étape 1 — Créer un ingrédient
+### Étape 1 — Construire et démarrer les conteneurs
 
-Dans Swagger Ingrédients (`http://localhost:3002/docs`), utiliser `POST /api/ingredients` :
+```bash
+docker compose up --build -d
+docker compose ps
+```
+
+- Swagger Pizzas : `http://localhost:3001/docs`
+- Swagger Ingrédients : `http://localhost:3002/docs`
+
+### Étape 2 — Créer un ingrédient
+
+Dans Swagger Ingrédients, effectuer `POST /api/ingredients` :
 
 ```json
 {
@@ -217,11 +311,11 @@ Dans Swagger Ingrédients (`http://localhost:3002/docs`), utiliser `POST /api/in
 }
 ```
 
-Noter l'identifiant renvoyé, par exemple `1`.
+Vérifier le code **201 Created** et relever l'identifiant renvoyé.
 
-### Étape 2 — Créer une pizza
+### Étape 3 — Créer une pizza
 
-Dans Swagger Pizzas (`http://localhost:3001/docs`), utiliser `POST /api/pizzas` :
+Dans Swagger Pizzas, effectuer `POST /api/pizzas` en utilisant l'identifiant de l'ingrédient :
 
 ```json
 {
@@ -231,18 +325,24 @@ Dans Swagger Pizzas (`http://localhost:3001/docs`), utiliser `POST /api/pizzas` 
 }
 ```
 
-Vérifier le statut `201`, le champ `ingredientIds` et l'en-tête `Location`.
+Vérifier le code **201 Created**, l'en-tête `Location` et le tableau `ingredientIds`.
 
-### Étape 3 — Vérifier la persistance
+### Étape 4 — Vérifier la persistance
+
+Arrêter puis recréer les conteneurs **sans supprimer les volumes** :
 
 ```bash
 docker compose down
 docker compose up -d
 ```
 
-Vérifier que l'ingrédient et la pizza sont toujours présents avec leurs routes GET. Les volumes doivent avoir conservé leurs données.
+Faire un `GET` sur la pizza et l'ingrédient précédemment créés. Les données doivent toujours être présentes.
 
-### Étape 4 — Lancer les tests automatisés
+**Ne pas utiliser `docker compose down --volumes` pour ce test.**
+
+### Étape 5 — Exécuter les tests automatisés
+
+Depuis la racine du projet, avec Docker démarré :
 
 ```bash
 npm test
@@ -251,23 +351,9 @@ npm run test:docker
 npm run test:acceptance
 ```
 
-- `npm test` vérifie les fonctionnalités de départ.
-- `npm run test:api` vérifie les API locales.
-- `npm run test:docker` vérifie le déploiement et la persistance dans un projet Docker temporaire.
-- `npm run test:acceptance` exécute les tests d'API et Docker.
+- `npm test` : vérifie les fonctionnalités déjà acquises.
+- `npm run test:api` : vérifie les API locales.
+- `npm run test:docker` : teste la communication interservices et la persistance dans des conteneurs temporaires.
+- `npm run test:acceptance` : lance les tests API et Docker de cette étape.
 
-Ne pas modifier les assertions. Docker doit être démarré avant les tests Docker.
-
-## 7. Validation du laboratoire
-
-- [ ] Dockerfile des deux API terminés.
-- [ ] Dépendances installées avec `npm ci`.
-- [ ] Utilisateur `node` autorisé à écrire dans `/app/data`.
-- [ ] Ports et variables d'environnement configurés.
-- [ ] Communication interne avec `http://ingredients-api:3002`.
-- [ ] Deux volumes nommés déclarés.
-- [ ] Contrôles de santé et `depends_on` configurés.
-- [ ] Politique de redémarrage définie.
-- [ ] Diagramme de déploiement réalisé.
-- [ ] Données conservées après `docker compose down` et `up`.
-- [ ] Tests automatisés exécutés avec succès.
+Ne pas modifier les assertions des tests. Le script Docker utilise un projet temporaire et nettoie uniquement ses propres conteneurs et volumes.
