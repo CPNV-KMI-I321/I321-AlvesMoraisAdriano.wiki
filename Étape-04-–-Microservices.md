@@ -116,8 +116,78 @@ Ne pas ouvrir de transaction SQLite pendant un appel HTTP. Ne pas modifier la ba
 
 Dans `docs/a-completer.puml`, produire :
 
-- Un diagramme de composants présentant les deux API, leurs bases SQLite séparées et la frontière HTTP.
-- Un diagramme de séquence de création, incluant les cas 400, 503 et le début de la transaction après validation.
+@startuml
+' Diagramme de composants : frontière réseau entre les deux services.
+title Starter 4 - Composants
+skinparam componentStyle rectangle
+actor Client
+node "API Pizzas :3001" as pizzas {
+  [Routes / Controllers] as pc
+  [pizzasService] as ps
+  [ingredientsClient] as ic
+  database "SQLite Pizzas" as pdb
+  pc --> ps
+  ps --> ic : vérifier IDs
+  ps --> pdb : transaction locale
+}
+node "API Ingrédients :3002" as ingredients {
+  [GET /api/ingredients/:id] as ir
+  database "SQLite Ingrédients" as idb
+  ir --> idb
+}
+Client --> pc : HTTP
+ic ..> ir : HTTP GET / fetch\n(frontière réseau)
+@enduml
+
+@startuml
+' Diagramme de séquence avec erreurs HTTP, avant la transaction SQL.
+title Starter 4 - Création d'une pizza
+actor Client
+participant "Pizzas API\nController" as C
+participant "pizzasService" as S
+participant "ingredientsClient" as IC
+participant "Ingrédients API" as IA
+database "SQLite Pizzas" as DB
+
+Client -> C : POST /api/pizzas
+C -> S : await create(body)
+S -> S : validatePizza + validateIngredientIds
+alt données invalides
+  S --> C : erreur 400
+  C --> Client : HTTP 400
+else données valides
+  loop pour chaque ingredientId
+    S -> IC : await ensureExist(ids)
+    IC -> IA : GET /api/ingredients/:id\nAbortSignal.timeout
+    alt HTTP 404
+      IA --> IC : 404
+      IC --> S : erreur 400
+    else panne / timeout / JSON invalide / autre HTTP
+      IA --> IC : erreur
+      IC --> S : erreur 503
+    else HTTP 200 + id conforme
+      IA --> IC : { id, name, price }
+    end
+  end
+  alt échec interservice
+    S --> C : erreur 400 ou 503
+    C --> Client : HTTP 400 ou 503\naucune transaction SQL ouverte
+  else tous les ingrédients sont valides
+    S -> DB : BEGIN IMMEDIATE
+    S -> DB : INSERT pizza + composition
+    alt erreur SQL ou nom dupliqué
+      S -> DB : ROLLBACK
+      S --> C : erreur (409 ou 500)
+      C --> Client : réponse d'erreur
+    else succès
+      S -> DB : COMMIT
+      S --> C : pizza créée
+      C --> Client : HTTP 201 + Location
+    end
+  end
+end
+@enduml
+
 
 ## 7. Tests fonctionnels
 
