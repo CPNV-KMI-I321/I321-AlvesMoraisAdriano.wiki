@@ -164,26 +164,7 @@ Il ne s'agit pas d'une transaction distribuée. La suppression d'un ingrédient 
 | Délai HTTP dépassé | 503 |
 | Réponse non JSON, identifiant incorrect ou autre réponse HTTP en erreur | 503 |
 
-## 5. Diagramme de composants
-
-Le diagramme montre la **frontière réseau** entre les deux API, chacune disposant de sa propre base SQLite.
-
-```mermaid
-flowchart LR
-    C[Client / Swagger] --> P[API Pizzas : 3001]
-    P --> SP[Service Pizzas]
-    SP --> EP[Entités Pizzas]
-    EP --> DBP[(SQLite Pizzas)]
-    SP --> IC[ingredientsClient]
-    IC -->|HTTP GET + timeout| I[API Ingrédients : 3002]
-    I --> SI[Service Ingrédients]
-    SI --> EI[Entité Ingrédient]
-    EI --> DBI[(SQLite Ingrédients)]
-```
-
-La version PlantUML peut être conservée dans `docs/a-completer.puml`.
-
-## 6. Diagramme de séquence
+## 5. Diagramme UML
 
 Le diagramme représente la création d'une pizza et les erreurs possibles. Il peut être placé dans `docs/a-completer.puml`.
 
@@ -243,7 +224,7 @@ end
 @enduml
 ```
 
-## 7. Tests fonctionnels
+## 6. Tests fonctionnels
 
 ### Étape 1 — Créer un ingrédient
 
