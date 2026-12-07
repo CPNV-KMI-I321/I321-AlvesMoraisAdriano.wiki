@@ -116,6 +116,8 @@ Ne pas ouvrir de transaction SQLite pendant un appel HTTP. Ne pas modifier la ba
 
 Dans `docs/a-completer.puml`, produire :
 
+```mermaid
+
 @startuml
 ' Diagramme de composants : frontière réseau entre les deux services.
 title Starter 4 - Composants
@@ -188,6 +190,8 @@ else données valides
 end
 @enduml
 
+
+```
 
 ## 7. Tests fonctionnels
 
